@@ -1,6 +1,8 @@
-# real-esteat
+# Real Estate Analyzer
 
-A passion project—something I’m building for the joy of it.
+A web app for comparing real estate listings: you add properties and scores, set how much each metric matters (price per m², rental demand, location, risk, and similar factors), and see ranked results with charts. The UI is React and Vite; a small Express API handles auth, data, and uploads (SQLite).
+
+A small passion project, something I’m building for the joy of it.
 
 ## Run
 
