@@ -1,0 +1,9 @@
+node_modules
+dist
+*.local
+.DS_Store
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/uploads/*
+!data/uploads/.gitkeep
