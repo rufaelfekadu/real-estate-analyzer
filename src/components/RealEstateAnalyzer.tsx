@@ -464,7 +464,7 @@ export default function RealEstateAnalyzer({ onLogout, onUnauthorized }: RealEst
         ) : null}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Addis Ababa Real Estate Analyzer</h1>
+            <h1 className="text-3xl font-bold tracking-tight">Real Estate Analyzer</h1>
             <p className="text-slate-600 mt-1 max-w-3xl">
               Organize listings, compare properties across multiple dimensions, and train a small in-browser model from your own preferences.
             </p>
@@ -564,7 +564,7 @@ export default function RealEstateAnalyzer({ onLogout, onUnauthorized }: RealEst
           <Card className="rounded-2xl shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Plus className="h-5 w-5" /> Add property</CardTitle>
-              <CardDescription>Use your own manual research data from Addis Ababa listings and site visits.</CardDescription>
+              <CardDescription>Use your own manual research data from listings and site visits.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
