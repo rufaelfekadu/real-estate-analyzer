@@ -5,7 +5,7 @@ export type RealEstateAnalyzerProps = {
   onLogout?: () => void;
   onUnauthorized?: () => void;
 };
-import { defaultProperties, starterWeights } from "../../shared/defaults.js";
+import { defaultProperties, emptyPropertyTemplate, starterWeights } from "../../shared/defaults.js";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -220,27 +220,7 @@ function parseCsv(text) {
   });
 }
 
-const emptyForm = {
-  title: "",
-  subcity: "",
-  area_m2: 100,
-  bedrooms: 2,
-  bathrooms: 2,
-  price_etb: 10000000,
-  price_per_m2: 100000,
-  distance_to_main_road_min: 5,
-  school_access_10: 5,
-  hospital_access_10: 5,
-  safety_10: 5,
-  infrastructure_10: 5,
-  rental_demand_10: 5,
-  appreciation_potential_10: 5,
-  legal_clarity_10: 5,
-  build_quality_10: 5,
-  notes: "",
-  user_target_score: 75,
-  media: [],
-};
+const emptyForm = { ...emptyPropertyTemplate };
 
 export default function RealEstateAnalyzer({ onLogout, onUnauthorized }: RealEstateAnalyzerProps = {}) {
   const [properties, setProperties] = useState(null);
@@ -406,6 +386,12 @@ export default function RealEstateAnalyzer({ onLogout, onUnauthorized }: RealEst
     if (selectedId === String(id) && next[0]) setSelectedId(String(next[0].id));
   }
 
+  function markReviewed() {
+    setProperties((prev) =>
+      prev.map((p) => (p.id.toString() === selectedId ? { ...p, pending_review: false } : p))
+    );
+  }
+
   function exportJson() {
     downloadText("addis-real-estate-data.json", JSON.stringify(properties, null, 2));
   }
@@ -537,7 +523,14 @@ export default function RealEstateAnalyzer({ onLogout, onUnauthorized }: RealEst
                     {enriched.map((property) => (
                       <TableRow key={property.id} className={selectedId === String(property.id) ? "bg-slate-50" : ""}>
                         <TableCell>
-                          <div className="font-medium">{property.title}</div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{property.title}</span>
+                            {property.pending_review ? (
+                              <Badge variant="outline" className="text-amber-800 border-amber-300 bg-amber-50">
+                                Pending review
+                              </Badge>
+                            ) : null}
+                          </div>
                           <div className="text-xs text-slate-500">{property.bedrooms} bed • {property.bathrooms} bath • {property.area_m2} m2</div>
                         </TableCell>
                         <TableCell>{property.subcity}</TableCell>
@@ -780,8 +773,26 @@ export default function RealEstateAnalyzer({ onLogout, onUnauthorized }: RealEst
               <div className="grid gap-6 lg:grid-cols-3">
                 <Card className="rounded-2xl shadow-sm lg:col-span-2">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Home className="h-5 w-5" /> {selected.title}</CardTitle>
-                    <CardDescription className="flex items-center gap-2"><MapPin className="h-4 w-4" /> {selected.subcity}</CardDescription>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div>
+                        <CardTitle className="flex flex-wrap items-center gap-2">
+                          <Home className="h-5 w-5 shrink-0" /> {selected.title}
+                          {selected.pending_review ? (
+                            <Badge variant="outline" className="text-amber-800 border-amber-300 bg-amber-50">
+                              Pending review
+                            </Badge>
+                          ) : null}
+                        </CardTitle>
+                        <CardDescription className="flex items-center gap-2 mt-1">
+                          <MapPin className="h-4 w-4 shrink-0" /> {selected.subcity}
+                        </CardDescription>
+                      </div>
+                      {selected.pending_review ? (
+                        <Button type="button" variant="secondary" onClick={markReviewed} className="shrink-0">
+                          Mark reviewed
+                        </Button>
+                      ) : null}
+                    </div>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     <div className="grid gap-4 md:grid-cols-4">
@@ -866,7 +877,10 @@ export default function RealEstateAnalyzer({ onLogout, onUnauthorized }: RealEst
                       </SelectTrigger>
                       <SelectContent>
                         {enriched.map((p) => (
-                          <SelectItem key={p.id} value={String(p.id)}>{p.title}</SelectItem>
+                          <SelectItem key={p.id} value={String(p.id)}>
+                            {p.title}
+                            {p.pending_review ? " (pending review)" : ""}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>

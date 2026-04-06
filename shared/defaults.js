@@ -68,6 +68,60 @@ export const defaultProperties = [
   },
 ];
 
+/** Default shape for new listings (matches app form; used by API + bot). */
+export const emptyPropertyTemplate = {
+  title: "",
+  subcity: "",
+  area_m2: 100,
+  bedrooms: 2,
+  bathrooms: 2,
+  price_etb: 10000000,
+  price_per_m2: 100000,
+  distance_to_main_road_min: 5,
+  school_access_10: 5,
+  hospital_access_10: 5,
+  safety_10: 5,
+  infrastructure_10: 5,
+  rental_demand_10: 5,
+  appreciation_potential_10: 5,
+  legal_clarity_10: 5,
+  build_quality_10: 5,
+  notes: "",
+  user_target_score: 75,
+  media: [],
+};
+
+/**
+ * Merge partial intake fields into a full property row for Telegram (or similar) submissions.
+ */
+export function buildListingFromPartial(partial, id) {
+  const base = { ...emptyPropertyTemplate };
+  for (const key of Object.keys(emptyPropertyTemplate)) {
+    if (partial[key] === undefined || partial[key] === null) continue;
+    const templateVal = emptyPropertyTemplate[key];
+    if (typeof templateVal === "number") {
+      const n = Number(partial[key]);
+      base[key] = Number.isFinite(n) ? n : templateVal;
+    } else if (key === "media" && Array.isArray(partial.media)) {
+      base.media = partial.media;
+    } else {
+      base[key] = partial[key];
+    }
+  }
+  base.id = id;
+  const area = Number(base.area_m2);
+  const price = Number(base.price_etb);
+  if (area > 0 && Number.isFinite(price)) {
+    base.price_per_m2 = Math.round(price / area);
+  }
+  if (!base.title || String(base.title).trim() === "") {
+    base.title = `Listing ${id}`;
+  }
+  base.source = "telegram";
+  base.pending_review = true;
+  return base;
+}
+
 export const starterWeights = {
   price_per_m2: 20,
   rental_demand_10: 16,
