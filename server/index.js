@@ -4,6 +4,7 @@
  *   ADMIN_PASSWORD — required once to create the first user
  *   SESSION_MAX_AGE_SEC — session cookie lifetime (default 604800 = 7 days)
  *   API_PORT — default 3001
+ *   TELEGRAM_BOT_SECRET — Bearer token for POST /api/bot/listing and /api/bot/upload
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -13,7 +14,7 @@ import cors from "cors";
 import express from "express";
 import multer from "multer";
 import Database from "better-sqlite3";
-import { defaultProperties, starterWeights } from "../shared/defaults.js";
+import { buildListingFromPartial, defaultProperties, starterWeights } from "../shared/defaults.js";
 import {
   bootstrapAdminIfNeeded,
   buildClearSessionCookie,
@@ -92,6 +93,33 @@ const deleteAllProps = db.prepare("DELETE FROM properties");
 const insertProp = db.prepare("INSERT INTO properties (id, payload) VALUES (?, ?)");
 const selectWeight = db.prepare("SELECT value FROM settings WHERE key = ?");
 const upsertSetting = db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)");
+
+function readPropertiesRawFromDb() {
+  const rows = selectAllProps.all();
+  return rows.map((r) => JSON.parse(r.payload));
+}
+
+function requireBotSecret(req, res, next) {
+  const configured = process.env.TELEGRAM_BOT_SECRET;
+  const auth = req.headers.authorization || "";
+  const m = /^Bearer\s+(\S+)$/i.exec(auth);
+  const token = m && m[1];
+  if (!configured || token !== configured) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  next();
+}
+
+function mergeClientPropertiesWithPendingServer(clientProps, serverSnapshot) {
+  const clientIds = new Set(
+    clientProps.map((p) => Number(p.id)).filter((id) => Number.isFinite(id))
+  );
+  const pendingOrphans = serverSnapshot.filter(
+    (p) => !clientIds.has(Number(p.id)) && p.pending_review === true
+  );
+  return [...clientProps, ...pendingOrphans];
+}
 
 function readState() {
   const rows = selectAllProps.all();
@@ -222,9 +250,12 @@ app.put("/api/state", requireAuth, (req, res) => {
       return;
     }
 
+    const serverSnapshot = readPropertiesRawFromDb();
+    const mergedProperties = mergeClientPropertiesWithPendingServer(properties, serverSnapshot);
+
     const tx = db.transaction(() => {
       deleteAllProps.run();
-      for (const p of properties) {
+      for (const p of mergedProperties) {
         const id = Number(p.id);
         if (!Number.isFinite(id)) continue;
         insertProp.run(id, JSON.stringify(p));
@@ -239,6 +270,51 @@ app.put("/api/state", requireAuth, (req, res) => {
     res.status(500).json({ error: "Failed to save state" });
   }
 });
+
+app.post("/api/bot/listing", requireBotSecret, (req, res) => {
+  try {
+    const body = req.body || {};
+    const { telegram_chat_id, telegram_username, ...listingFields } = body;
+    const id = Date.now();
+    const property = buildListingFromPartial(listingFields, id);
+    if (telegram_chat_id != null) property.telegram_chat_id = telegram_chat_id;
+    if (telegram_username != null) property.telegram_username = telegram_username;
+    insertProp.run(property.id, JSON.stringify(property));
+    res.json({ ok: true, property });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to save listing" });
+  }
+});
+
+app.post(
+  "/api/bot/upload",
+  requireBotSecret,
+  (req, res, next) => {
+    upload.single("file")(req, res, (err) => {
+      if (err) {
+        const msg = err instanceof multer.MulterError ? err.message : err.message || "Upload failed";
+        res.status(400).json({ error: msg });
+        return;
+      }
+      next();
+    });
+  },
+  (req, res) => {
+    if (!req.file) {
+      res.status(400).json({ error: "No file" });
+      return;
+    }
+    const url = `/uploads/${req.file.filename}`;
+    const kind = req.file.mimetype.startsWith("video/") ? "video" : "image";
+    res.json({
+      url,
+      originalName: req.file.originalname,
+      mime: req.file.mimetype,
+      kind,
+    });
+  }
+);
 
 const server = app.listen(PORT, "127.0.0.1", () => {
   console.log(`API listening on http://127.0.0.1:${PORT}`);

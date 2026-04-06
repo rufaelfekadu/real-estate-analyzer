@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently -n api,vite -c blue,green \"node server/index.js\" \"vite\"",
     "server": "node server/index.js",
+    "bot": "node server/telegram-bot.js",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
@@ -26,7 +27,8 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^2.15.0",
-    "tailwind-merge": "^2.6.0"
+    "tailwind-merge": "^2.6.0",
+    "telegraf": "^4.16.3"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
